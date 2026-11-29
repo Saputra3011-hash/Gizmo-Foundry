@@ -38,6 +38,8 @@ export class Game {
     this.dropTimer = -1;
     this.dropSpawned = false;
     this.holdTimer = 0;
+    this.liftHoldTimer = 0;
+    this.coreHit = false;
     this.surviveTimer = -1;
     this.result = null;
     this.fps = 60;
@@ -84,6 +86,8 @@ export class Game {
     this.dropTimer = -1;
     this.dropSpawned = false;
     this.holdTimer = 0;
+    this.liftHoldTimer = 0;
+    this.coreHit = false;
     this.surviveTimer = -1;
     this.bestGhost = loadGhost(id);
     this.ghostFrames = [];
@@ -112,8 +116,26 @@ export class Game {
     document.getElementById('level-name').textContent = this.level.name;
   }
 
+  // Builder.restore() recreates every Particle, so any cached particle
+  // reference (notably this.core) goes stale after a restore. Re-find the
+  // core in the live world after every restore. Do NOT reset coreStartX
+  // here: a restored snapshot puts the core back at its spawn position,
+  // which is what coreStartX already records.
+  refreshCore() {
+    this.core = this.world.particles.find((p) => p.kind === 'core') ?? null;
+  }
+
+  undo() {
+    if (this.builder.undo()) this.refreshCore();
+  }
+
+  redo() {
+    if (this.builder.redo()) this.refreshCore();
+  }
+
   toBuildMode() {
     if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
+    this.refreshCore();
     this.mode = 'build';
     this.result = null;
     this.hud.hideResult();
@@ -132,6 +154,8 @@ export class Game {
       this.dropTimer = this.level.dropWeight ? this.level.dropWeight.delay : -1;
       this.dropSpawned = false;
       this.holdTimer = 0;
+      this.liftHoldTimer = 0;
+      this.coreHit = false;
       this.surviveTimer = -1;
       this.sound.ensure();
       this.sound.click();
@@ -145,6 +169,7 @@ export class Game {
     if (this.mode === 'run' && this.buildSnapshot) {
       this.builder.restore(this.buildSnapshot);
     }
+    this.refreshCore();
     this.mode = 'build';
     this.result = null;
     this.brokenBeams = 0;
@@ -152,6 +177,8 @@ export class Game {
     this.dropTimer = -1;
     this.dropSpawned = false;
     this.holdTimer = 0;
+    this.liftHoldTimer = 0;
+    this.coreHit = false;
     this.surviveTimer = -1;
     this.hud.hideResult();
     this.hud.refresh();
@@ -289,10 +316,44 @@ export class Game {
       this.buildBridgeExample();
     } else if (this.level.id === 'tower') {
       this.buildTowerExample();
+    } else if (this.level.id === 'lift') {
+      this.buildLiftExample();
+    } else if (this.level.id === 'shelter') {
+      this.buildShelterExample();
     } else {
       this.buildRoverExample();
     }
     this.hud.refresh();
+  }
+
+  buildLiftExample() {
+    // Four balloons + a motor beamed CLOSE to the core (40 units): the
+    // rig rises fast enough to clear the short fence at x=850, drifts
+    // right over the ledge, and the motor — hanging below the core —
+    // catches under the platform, holding the core still in the
+    // landing zone (y~356) until the 1.5 s hold wins. Three balloons
+    // cannot lift it high enough (the rig stalls at the fence, core
+    // y~443), and a motor beamed 80 units out hangs too far below the
+    // core to sit in the landing zone. Balloons alone (no motor, no
+    // landing) still do not win: they fly straight up at x~500.
+    const spots = [[460, 520], [540, 520], [460, 600], [540, 600]];
+    for (const [x, y] of spots) this.builder.placePointPart('balloon', x, y);
+    this.builder.placePointPart('motor', 540, 560);
+    this.beamBetween(540, 560, 500, 560, 'steel');
+  }
+
+  buildShelterExample() {
+    // The v2 truss, proven in playtests: two ground anchors with a
+    // peaked roof over the core. The diagonals stay well clear of the
+    // core (they pass at x~1170 and x~1330 at core height), so the roof
+    // itself never shoves the core out of its zone.
+    this.builder.placePointPart('anchor', 1050, 620);
+    this.builder.placePointPart('anchor', 1450, 620);
+    this.beamBetween(1050, 620, 1150, 470, 'steel');
+    this.beamBetween(1150, 470, 1350, 470, 'steel');
+    this.beamBetween(1350, 470, 1450, 620, 'steel');
+    this.beamBetween(1050, 620, 1350, 470, 'steel');
+    this.beamBetween(1450, 620, 1150, 470, 'steel');
   }
 
   buildBridgeExample() {
@@ -409,14 +470,11 @@ export class Game {
       this.toggleRun();
       this.renderer.camX = 620;
     } else if (shot === 'result') {
+      // No teleport: a staged win is not a real run. This shot just runs
+      // the rover example for real; screenshot drivers must capture the
+      // result panel only after a genuine win, not from this staging.
       this.buildRoverExample();
       this.toggleRun();
-      if (this.core) {
-        this.core.x = this.level.target.x + 40;
-        this.core.y = this.level.target.y + 40;
-        this.core.px = this.core.x;
-        this.core.py = this.core.y;
-      }
       this.renderer.camX = 620;
     }
     this.hud.refresh();
@@ -440,10 +498,28 @@ export class Game {
       this.finishRun('fail');
       return;
     }
-    if (this.core && level.target && !level.dropWeight && !level.holdSeconds) {
+    // Generic target win: entering the target zone. Lift is excluded — its
+    // air zone catches a balloon flight before landing, so Lift has its
+    // own landing-and-hold test below. Shelter is excluded by its
+    // dropWeight (handled below), not by this branch.
+    if (this.core && level.target && !level.dropWeight && !level.holdSeconds && level.id !== 'lift') {
       const t = level.target;
       if (this.core.x > t.x && this.core.x < t.x + t.w && this.core.y > t.y && this.core.y < t.y + t.h) {
         this.finishRun('win');
+      }
+    }
+    if (level.id === 'lift' && this.core) {
+      // Win only by landing and staying on the ledge (top y=380, core
+      // radius 13, so a resting core sits near y=367), slow, for 1.5 s.
+      // Flying through the air zone above the ledge does not count.
+      const inLanding = this.core.x > 850 && this.core.x < 1250
+        && this.core.y > 330 && this.core.y < 380;
+      const speed = Math.hypot(this.core.vx ?? 0, this.core.vy ?? 0);
+      if (inLanding && speed < 30) {
+        this.liftHoldTimer += STEP;
+        if (this.liftHoldTimer >= 1.5) this.finishRun('win');
+      } else {
+        this.liftHoldTimer = 0;
       }
     }
     if (level.id === 'tower' && level.target) {
@@ -459,7 +535,19 @@ export class Game {
     if (level.id === 'shelter') {
       if (this.surviveTimer > 0) {
         this.surviveTimer -= STEP;
-        if (this.surviveTimer <= 0 && this.core && this.core.y < 800) this.finishRun('win');
+        if (this.surviveTimer <= 0 && this.core) {
+          // Doing nothing must not win. The core spawns inside its own
+          // target zone, so "stay in zone" alone is not a defence: the
+          // falling weight lands straight on an unprotected core. Win
+          // only if the weight never touched the core AND the core is
+          // still in its zone, barely displaced from spawn (1250,560).
+          const t = level.target;
+          const inZone = this.core.x > t.x && this.core.x < t.x + t.w
+            && this.core.y > t.y && this.core.y < t.y + t.h;
+          const displaced = Math.hypot(this.core.x - 1250, this.core.y - 560);
+          if (!this.coreHit && inZone && displaced < 60 && this.core.y < 800) this.finishRun('win');
+          else this.finishRun('shelter-fail');
+        }
       }
     }
   }
@@ -480,6 +568,8 @@ export class Game {
       this.sound.chime(stars);
     } else if (kind === 'timeout') {
       title = 'Out of Time';
+    } else if (kind === 'shelter-fail') {
+      title = 'Core Exposed!';
     } else if (kind === 'fail') {
       title = 'Core Lost!';
     }
@@ -496,6 +586,7 @@ export class Game {
       }
     }
     if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
+    this.refreshCore();
     this.sound.setCreak(0, false);
     this.sound.setMotorHum(false);
     this.hud.showResult(result);
@@ -519,6 +610,18 @@ export class Game {
         }
       }
       this.world.step(dt, (p, h) => this.forces(p, h));
+      if (this.level.id === 'shelter' && this.core && !this.coreHit) {
+        // The dropped weight crushing the core is a failed defence, even
+        // if the core ends up back in its zone. Touch = hit. The 70-unit
+        // radius is generous on purpose: a fast weight can separate by
+        // more than the contact distance in a single 1/60 s step.
+        for (const p of this.world.particles) {
+          if (p.kind === 'weight' && Math.hypot(p.x - this.core.x, p.y - this.core.y) < 70) {
+            this.coreHit = true;
+            break;
+          }
+        }
+      }
       if (this.core) {
         this.maxDistance = Math.max(this.maxDistance, this.core.x - this.coreStartX);
       }
@@ -684,12 +787,12 @@ export class Game {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        this.builder.undo();
+        this.undo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
-        this.builder.redo();
+        this.redo();
         return;
       }
       const part = partByKey(e.key);
