@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Gizmo Foundry — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #1c2333; font-family: 'Segoe UI', system-ui, sans-serif; color: #eef2f7; }
+  #topbar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: #232c3f; border-bottom: 2px solid #3a4763; }
+  #topbar h1 { font-size: 20px; letter-spacing: 1px; color: #ffd94d; white-space: nowrap; }
+  #topbar h1 span { color: #7ec3ee; font-size: 13px; letter-spacing: 0; }
+  #level-name { font-weight: 700; font-size: 15px; }
+  #level-goal { font-size: 12.5px; color: #aeb9cc; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mode-label { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: #2f6db3; }
+  #mode-label.mode-run { background: #c25e1e; }
+  #stats-label { font-size: 12px; color: #cfd8e6; white-space: nowrap; }
+  #toolbar-row { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #2a3348; border-bottom: 2px solid #3a4763; flex-wrap: wrap; }
+  #toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { font-family: inherit; cursor: pointer; border: 1px solid #4a5878; background: #39445e; color: #eef2f7; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  button:hover { background: #4a5878; }
+  .part-btn { display: flex; align-items: center; gap: 6px; }
+  .part-btn.active { background: #2f6db3; border-color: #7ec3ee; box-shadow: 0 0 0 1px #7ec3ee; }
+  .part-btn .key { font-size: 10px; background: #1c2333; border-radius: 3px; padding: 1px 5px; color: #ffd94d; }
+  .part-btn .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.4); }
+  .sep { width: 1px; align-self: stretch; background: #4a5878; margin: 0 4px; }
+  #level-select { background: #39445e; color: #eef2f7; border: 1px solid #4a5878; border-radius: 6px; padding: 6px; font-size: 13px; }
+  #game-canvas { display: block; background: #7ec3ee; }
+  #hint-bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(28,35,51,0.92); border: 1px solid #4a5878; border-radius: 8px; padding: 8px 12px; font-size: 13px; display: flex; gap: 12px; align-items: center; max-width: 92vw; z-index: 20; }
+  #hint-bar .hint-text { color: #dfe7f2; }
+  #hint-bar kbd { background: #39445e; border: 1px solid #6a7896; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,14,24,0.62); z-index: 30; }
+  .panel { background: #232c3f; border: 2px solid #4a5878; border-radius: 12px; padding: 24px 28px; min-width: 380px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+  .panel h2 { color: #ffd94d; margin-bottom: 8px; font-size: 24px; }
+  #result-stars { font-size: 34px; color: #ffd94d; letter-spacing: 4px; margin: 6px 0 12px; }
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; text-align: left; margin: 10px 0 16px; font-size: 14px; }
+  .result-grid b { color: #ffd94d; }
+  #result-best { font-size: 13px; color: #aeb9cc; margin-bottom: 14px; }
+  .panel .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .panel .row button { padding: 9px 16px; font-size: 14px; }
+  #btn-next { background: #2f6db3; }
+  .hidden { display: none !important; }
+  .keys { font-size: 13px; color: #aeb9cc; line-height: 1.9; text-align: left; margin: 12px 0 16px; }
+  .keys kbd { background: #39445e; border: 1px solid #6a7896; border-radius: 3px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <h1>GIZMO FOUNDRY <span>physics sandbox</span></h1>
+  <select id="level-select" title="Choose a level"></select>
+  <span id="level-name">Sandbox</span>
+  <span id="level-goal"></span>
+  <span id="stats-label"></span>
+  <span id="mode-label" class="mode-build">BUILD</span>
+</header>
+<div id="toolbar-row">
+  <div id="toolbar"></div>
+  <div class="sep"></div>
+  <button id="btn-run" title="Space">▶ Run</button>
+  <button id="btn-reset" title="R">Reset</button>
+  <button id="btn-undo" title="Ctrl+Z">Undo</button>
+  <button id="btn-redo" title="Ctrl+Y">Redo</button>
+  <button id="btn-example" title="Load a prebuilt contraption">Load example</button>
+  <div class="sep"></div>
+  <button id="btn-crate">+ Crate</button>
+  <button id="btn-ball">+ Ball</button>
+  <button id="btn-bomb">+ Bomb</button>
+  <div class="sep"></div>
+  <button id="btn-mute">🔊 Sound</button>
+  <button id="btn-theme">☀ Day</button>
+  <button id="btn-pause" title="P">Pause</button>
+</div>
+<canvas id="game-canvas"></canvas>
+<div id="hint-bar">
+  <span class="hint-text">Drag to place beams. Space runs the simulation.</span>
+  <span><kbd>Space</kbd> run &nbsp;<kbd>R</kbd> reset &nbsp;<kbd>1</kbd>–<kbd>0</kbd> parts &nbsp;<kbd>Right-click</kbd> delete &nbsp;<kbd>Ctrl+Z</kbd> undo</span>
+  <button id="btn-dismiss-hint">Got it</button>
+</div>
+<div id="result-panel" class="overlay hidden">
+  <div class="panel">
+    <h2 id="result-title">Level Complete!</h2>
+    <div id="result-stars">★★★</div>
+    <div class="result-grid">
+      <span>Distance</span><b id="result-distance">0 m</b>
+      <span>Structure mass</span><b id="result-mass">0 kg</b>
+      <span>Beams broken</span><b id="result-broken">0 beams</b>
+    </div>
+    <div id="result-best"></div>
+    <div class="row">
+      <button id="btn-continue">Keep building</button>
+      <button id="btn-retry">Retry level</button>
+      <button id="btn-next">Next level →</button>
+    </div>
+  </div>
+</div>
+<div id="pause-menu" class="overlay hidden">
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="keys">
+      <kbd>Space</kbd> run / stop &nbsp; <kbd>R</kbd> reset run<br>
+      <kbd>1</kbd>–<kbd>0</kbd> choose part &nbsp; <kbd>Right-click</kbd> delete part<br>
+      <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> undo / redo &nbsp; <kbd>M</kbd> mute<br>
+      <kbd>H</kbd> stress heatmap in build mode &nbsp; <kbd>G</kbd> best-run ghost
+    </div>
+    <div class="row">
+      <button id="btn-ghost">👻 Best ghost: on</button>
+    </div>
+    <div class="row">
+      <button id="btn-resume">Resume</button>
+      <button id="btn-restart-level">Restart level</button>
+      <button id="btn-quit-build">Back to build</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
