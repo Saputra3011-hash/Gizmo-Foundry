@@ -26,7 +26,12 @@ export function bestFor(levelId) {
 export function saveBest(levelId, result) {
   const all = loadBest();
   const prev = all[levelId];
-  if (!prev || result.stars > prev.stars) {
+  // Best = most stars; on a tie, the faster run wins, so the time-trial
+  // meta-goal has something to chase after 3 stars.
+  const better = !prev || result.stars > prev.stars
+    || (result.stars === prev.stars && typeof result.time === 'number'
+      && (typeof prev.time !== 'number' || result.time < prev.time));
+  if (better) {
     all[levelId] = result;
     try {
       localStorage.setItem(KEY, JSON.stringify(all));
@@ -34,6 +39,16 @@ export function saveBest(levelId, result) {
     return true;
   }
   return false;
+}
+
+/** Total stars earned across the five challenge levels (max 15). */
+export function totalStars() {
+  const all = loadBest();
+  let total = 0;
+  for (const levelId of ['gap', 'lift', 'shelter', 'tower', 'haul']) {
+    total += all[levelId]?.stars ?? 0;
+  }
+  return total;
 }
 
 export function loadGhost(levelId) {
