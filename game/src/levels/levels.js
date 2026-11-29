@@ -32,8 +32,9 @@ export const LEVELS = [
     core: { x: 500, y: 560 },
     goal: 'Carry the glowing core into the yellow target zone.',
     // Par time (seconds) for the time-trial meta-goal: the proven
-    // example wins in ~7.4 s, so 12 s is a fair par to beat.
-    par: 12,
+    // example wins in ~7.4 s, so 8 s is a par you have to chase, not
+    // a gift.
+    par: 8,
     stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'core delivered' },
   },
   {
@@ -62,8 +63,8 @@ export const LEVELS = [
     target: { x: 800, y: 280, w: 300, h: 100 },
     core: { x: 500, y: 560 },
     goal: 'Get the glowing core onto the high platform.',
-    // Par: the proven balloon rig wins in ~5.9 s; 10 s is a fair par.
-    par: 10,
+    // Par: the proven balloon rig wins in ~5.9 s; 7 s is a par to chase.
+    par: 7,
     stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'core delivered' },
   },
   {
@@ -94,8 +95,9 @@ export const LEVELS = [
     target: { x: 1000, y: 160, w: 400, h: 60 },
     core: null,
     goal: 'Raise any part of your structure into the yellow band and hold it.',
-    // Par: the proven tower holds from t=0, so the run takes ~5 s.
-    par: 8,
+    // Par: the proven tower holds from t=0, so the run takes ~5 s;
+    // 6 s is a par to chase.
+    par: 6,
     stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'tower held' },
     holdSeconds: 5,
   },
@@ -113,8 +115,8 @@ export const LEVELS = [
     target: { x: 1900, y: 280, w: 200, h: 140 },
     core: { x: 500, y: 560 },
     goal: 'Push or carry the glowing core up the ramp into the pen.',
-    // Par: the proven rover wins in ~18.3 s; 25 s is a fair par.
-    par: 25,
+    // Par: the proven rover wins in ~18.3 s; 20 s is a par to chase.
+    par: 20,
     stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'core delivered' },
   },
 ];
