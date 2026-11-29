@@ -77,6 +77,7 @@ export class Hud {
     document.getElementById('btn-theme').addEventListener('click', () => this.game.toggleTheme());
     document.getElementById('btn-pause').addEventListener('click', () => this.game.togglePause());
     document.getElementById('btn-ghost').addEventListener('click', () => this.game.toggleGhost());
+    document.getElementById('btn-slowmo').addEventListener('click', () => this.game.toggleSlowmo());
     document.getElementById('btn-crate').addEventListener('click', () => this.game.spawnProp('crate'));
     document.getElementById('btn-ball').addEventListener('click', () => this.game.spawnProp('ball'));
     document.getElementById('btn-bomb').addEventListener('click', () => this.game.spawnProp('bomb'));
@@ -113,7 +114,7 @@ export class Hud {
 
   refresh() {
     const g = this.game;
-    this.modeLabel.textContent = g.mode === 'run' ? 'RUNNING — Space to stop'
+    this.modeLabel.textContent = g.mode === 'run' ? (g.slowmo ? 'RUNNING — 0.25× slow-mo — Space to stop' : 'RUNNING — Space to stop')
       : g.mode === 'celebrate' ? '★ Level Complete!'
       : g.paused ? 'PAUSED' : 'BUILD — Space to run';
     this.modeLabel.className = g.mode === 'run' ? 'mode-run' : 'mode-build';
@@ -122,6 +123,7 @@ export class Hud {
     const stress = g.mode === 'run' ? ` · max stress ${Math.round(g.world.maxStress * 100)}%` : '';
     this.statsLabel.textContent = `${parts} beams · ${mass} kg${stress}`;
     document.getElementById('btn-run').textContent = g.mode === 'run' ? '■ Stop' : '▶ Run';
+    this.updateSlowmoButton();
     // Total stars across the five challenge levels (max 15).
     const totalEl = document.getElementById('total-stars');
     if (totalEl) totalEl.textContent = `★ ${totalStars()}/15`;
@@ -165,5 +167,11 @@ export class Hud {
     document.getElementById('btn-ghost').textContent = this.game.showGhost
       ? '👻 Best ghost: on'
       : '👻 Best ghost: off';
+  }
+
+  updateSlowmoButton() {
+    document.getElementById('btn-slowmo').textContent = this.game.slowmo
+      ? '🐢 Slow-mo: on (0.25×)'
+      : '🐢 Slow-mo: off';
   }
 }
