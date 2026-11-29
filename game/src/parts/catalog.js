@@ -122,6 +122,18 @@ export const PARTS = [
     mass: 0,
     hint: 'Click to pin a fixed anchor; beams snap to it',
   },
+  {
+    id: 'bomb',
+    key: 'b',
+    name: 'Bomb',
+    short: 'Bomb',
+    place: 'point',
+    color: '#e2483d',
+    dark: '#8f2f1b',
+    mass: 2,
+    radius: 12,
+    hint: 'Click to place a bomb; it detonates on hard impact',
+  },
 ];
 
 export function partById(id) {
@@ -129,5 +141,7 @@ export function partById(id) {
 }
 
 export function partByKey(key) {
-  return PARTS.find((p) => p.key === key) ?? null;
+  // Case-insensitive so the letter key works with or without Shift;
+  // digit keys are unaffected.
+  return PARTS.find((p) => p.key.toLowerCase() === key.toLowerCase()) ?? null;
 }

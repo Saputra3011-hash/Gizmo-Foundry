@@ -138,7 +138,7 @@ export class Builder {
       this.world.addParticle(p);
       return true;
     }
-    if (part.id === 'wheel' || part.id === 'motor' || part.id === 'weight') {
+    if (part.id === 'wheel' || part.id === 'motor' || part.id === 'weight' || part.id === 'bomb') {
       const p = new Particle(snapToGrid(x), snapToGrid(y), part.mass, false);
       p.radius = part.radius;
       p.kind = part.id;
