@@ -155,7 +155,10 @@ export class Builder {
       if (anchor) {
         this.world.addConstraint(new Constraint(anchor, p, 'link', {
           rest: Math.hypot(p.x - anchor.x, p.y - anchor.y),
-          stiffness: 1, breakStrain: 0, material: 'link',
+          // Finite: a balloon/thruster link can snap under overload,
+          // so four balloons cannot simply fly the core straight into
+          // the target. (Engine breaks constraints at stress >= 1.)
+          stiffness: 1, breakStrain: 0.15, material: 'link',
         }));
       }
       return true;
