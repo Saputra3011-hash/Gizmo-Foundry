@@ -6,14 +6,14 @@ export const LEVELS = [
   {
     id: 'sandbox',
     name: 'Sandbox',
-    short: 'Free build, no goal. Spawn crates, balls and bombs to stress-test.',
+    short: 'Free build + Demolition Test. Spawn crates, balls and bombs to stress-test.',
     worldWidth: 2400,
     ground: { x1: 0, y1: 620, x2: 2400, y2: 620 },
     platforms: [],
     spawnZone: { x: 200, y: 260, w: 700, h: 340 },
     target: null,
     core: null,
-    goal: 'Build anything. Press Space to run it, R to reset.',
+    goal: 'Build anything — then run the 💥 Demolition Test to see how much of it breaks!',
     stars: null,
   },
   {
@@ -79,8 +79,11 @@ export const LEVELS = [
     core: { x: 1250, y: 560 },
     dropWeight: { x: 1250, y: 60, delay: 3 },
     goal: 'Keep the core alive for 8 seconds after the weight lands.',
-    // Par is the fixed survive time: drop delay 3 s + survive 8 s.
-    par: 11,
+    // Par is the fixed survive time: drop delay 3 s + survive 8 s. The
+    // timer finishes at 11.017 s (661 steps — one float overshoot past
+    // 11.0), so a par of 11 is impossible: even a perfect run misses.
+    // 11.1 is the smallest beatable par for this level.
+    par: 11.1,
     stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'core survived in zone' },
     surviveSeconds: 8,
   },
