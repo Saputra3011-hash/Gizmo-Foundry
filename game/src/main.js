@@ -25,6 +25,7 @@ export class Game {
     this.hud = new Hud(this);
     this.mode = 'build';
     this.paused = false;
+    this.slowmo = false;
     this.elapsed = 0;
     this.runTime = 0;
     this.showStress = false;
@@ -218,6 +219,16 @@ export class Game {
     this.showGhost = !this.showGhost;
     setGhostEnabled(this.showGhost);
     this.hud.updateGhostButton();
+  }
+
+  // Slow motion: the sim still advances in fixed 1/60 s steps — only the
+  // real-time rate drops to 0.25x — so win logic, run times and
+  // determinism are untouched. A user toggle wins over the transient
+  // beam-break effect slow-mo (0.35x) while it is on.
+  toggleSlowmo() {
+    this.slowmo = !this.slowmo;
+    this.hud.updateSlowmoButton();
+    this.hud.refresh();
   }
 
   togglePause() {
@@ -731,7 +742,7 @@ export class Game {
     const dt = Math.min(0.1, (now - this.lastNow) / 1000 || 0.016);
     this.lastNow = now;
     this.fps = this.fps * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05;
-    const scale = this.fx.slowmo > 0 ? 0.35 : 1;
+    const scale = this.slowmo ? 0.25 : (this.fx.slowmo > 0 ? 0.35 : 1);
     this.accumulator += dt * scale;
     let guard = 0;
     while (this.accumulator >= STEP && guard < 5) {
@@ -862,6 +873,10 @@ export class Game {
       }
       if (e.key === 'g' || e.key === 'G') {
         this.toggleGhost();
+        return;
+      }
+      if (e.key === 's' || e.key === 'S') {
+        this.toggleSlowmo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
