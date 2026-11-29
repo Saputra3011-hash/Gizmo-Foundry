@@ -44,6 +44,11 @@ export class Game {
     this.result = null;
     this.fps = 60;
     this.rng = makeRng(29);
+    // Win celebration: on a win the game holds the winning world for a
+    // beat (camera on the core, no result panel yet) so the player — and
+    // a screenshot — sees the core actually inside the target.
+    this.winCelebrate = 0;
+    this.pendingResult = null;
     // Best-run ghost: the winning run's path, replayed translucently under
     // the live run so the player can race their own best.
     this.showGhost = ghostEnabled();
@@ -80,6 +85,8 @@ export class Game {
     this.mode = 'build';
     this.paused = false;
     this.result = null;
+    this.winCelebrate = 0;
+    this.pendingResult = null;
     this.brokenBeams = 0;
     this.runTime = 0;
     this.maxDistance = 0;
@@ -138,11 +145,17 @@ export class Game {
     this.refreshCore();
     this.mode = 'build';
     this.result = null;
+    this.winCelebrate = 0;
+    this.pendingResult = null;
     this.hud.hideResult();
     this.hud.refresh();
   }
 
   toggleRun() {
+    if (this.mode === 'celebrate') {
+      this.endCelebrate();
+      return;
+    }
     if (this.mode === 'build') {
       this.buildSnapshot = this.builder.snapshot();
       this.mode = 'run';
@@ -172,6 +185,8 @@ export class Game {
     this.refreshCore();
     this.mode = 'build';
     this.result = null;
+    this.winCelebrate = 0;
+    this.pendingResult = null;
     this.brokenBeams = 0;
     this.runTime = 0;
     this.dropTimer = -1;
@@ -498,6 +513,12 @@ export class Game {
       this.finishRun('fail');
       return;
     }
+    // Fly-away: a balloon rig that leaves the world upward ends the run
+    // at once instead of drifting in an empty sky for the 45 s timeout.
+    if (this.core && this.core.y < -250 && !this.shot) {
+      this.finishRun('flyaway');
+      return;
+    }
     // Generic target win: entering the target zone. Lift is excluded — its
     // air zone catches a balloon flight before landing, so Lift has its
     // own landing-and-hold test below. Shelter is excluded by its
@@ -512,10 +533,30 @@ export class Game {
       // Win only by landing and staying on the ledge (top y=380, core
       // radius 13, so a resting core sits near y=367), slow, for 1.5 s.
       // Flying through the air zone above the ledge does not count.
+      // Contact: the win must be a landing, not a hover. Either the core
+      // itself rests on the ledge (its bottom edge within ~3 of y=380)
+      // or some other rig particle touches the platform plane (its top
+      // or bottom edge within ~3 of y=380, x inside the ledge). The
+      // proven rig qualifies through its motor: centre y~396, radius 16,
+      // top edge exactly at y=380, wedged under the platform. Balloons
+      // alone have nothing near the platform, and the stalled 3-balloon
+      // rig stops at x~833, short of the ledge.
       const inLanding = this.core.x > 850 && this.core.x < 1250
         && this.core.y > 330 && this.core.y < 380;
       const speed = Math.hypot(this.core.vx ?? 0, this.core.vy ?? 0);
-      if (inLanding && speed < 30) {
+      let contact = this.core.y + 13 >= 377;
+      if (!contact) {
+        for (const p of this.world.particles) {
+          if (p.fixed || p === this.core) continue;
+          if (p.x < 850 || p.x > 1250) continue;
+          const r = p.radius ?? 5;
+          if (Math.abs((p.y + r) - 380) <= 3 || Math.abs((p.y - r) - 380) <= 3) {
+            contact = true;
+            break;
+          }
+        }
+      }
+      if (inLanding && speed < 30 && contact) {
         this.liftHoldTimer += STEP;
         if (this.liftHoldTimer >= 1.5) this.finishRun('win');
       } else {
@@ -554,7 +595,6 @@ export class Game {
 
   finishRun(kind) {
     if (this.mode !== 'run') return;
-    this.mode = 'build';
     const distance = this.maxDistance;
     const mass = this.world.totalMass();
     const broken = this.brokenBeams;
@@ -570,10 +610,12 @@ export class Game {
       title = 'Out of Time';
     } else if (kind === 'shelter-fail') {
       title = 'Core Exposed!';
+    } else if (kind === 'flyaway') {
+      title = 'Flew Away!';
     } else if (kind === 'fail') {
       title = 'Core Lost!';
     }
-    const result = { title, stars, distance, mass, broken, won };
+    const result = { title, stars, distance, mass, broken, won, time: this.runTime };
     this.result = result;
     if (this.level.id !== 'sandbox' && kind === 'win') {
       // A win that matches or beats the best earns its ghost: the next run
@@ -585,11 +627,36 @@ export class Game {
         this.bestGhost = this.ghostFrames;
       }
     }
-    if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
-    this.refreshCore();
     this.sound.setCreak(0, false);
     this.sound.setMotorHum(false);
+    if (kind === 'win') {
+      // Celebrate first: hold the winning world on screen (camera on the
+      // core, no result panel yet) so the win is visible — and so a
+      // screenshot can show the core truly inside the target. The build
+      // snapshot is restored and the panel shown when the beat ends.
+      this.mode = 'celebrate';
+      this.winCelebrate = 1.2;
+      this.pendingResult = result;
+      this.hud.refresh();
+      return;
+    }
+    this.mode = 'build';
+    if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
+    this.refreshCore();
     this.hud.showResult(result);
+    this.hud.refresh();
+  }
+
+  /** End the win celebration: restore the build and show the panel. */
+  endCelebrate() {
+    if (this.mode !== 'celebrate') return;
+    this.mode = 'build';
+    this.winCelebrate = 0;
+    const result = this.pendingResult;
+    this.pendingResult = null;
+    if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
+    this.refreshCore();
+    if (result) this.hud.showResult(result);
     this.hud.refresh();
   }
 
@@ -673,7 +740,15 @@ export class Game {
       guard++;
     }
     this.elapsed += dt;
-    if (this.shotTrack === 'rover') {
+    if (this.mode === 'celebrate') {
+      // Win beat: hold the world still, camera on the winning core, then
+      // show the result panel. Space (or the Run button) skips the beat.
+      this.winCelebrate -= dt;
+      if (this.core) {
+        this.renderer.follow(this.core.x, this.core.y, this.canvas.width, this.canvas.height, this.level.worldWidth);
+      }
+      if (this.winCelebrate <= 0) this.endCelebrate();
+    } else if (this.shotTrack === 'rover') {
       // Keep the rover centred in the zoomed view: the average wheel
       // position, a touch below centre so the arc has headroom above.
       const wheels = this.world.particles.filter((p) => p.kind === 'motor' || p.kind === 'wheel');
@@ -758,6 +833,10 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
+        if (this.mode === 'celebrate') {
+          this.endCelebrate();
+          return;
+        }
         if (!this.result) this.toggleRun();
         return;
       }
