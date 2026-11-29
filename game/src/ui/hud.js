@@ -55,7 +55,9 @@ export class Hud {
   }
 
   /** Level picker shows each level's best stars and par time, so the
-   *  time-trial meta-goal is visible before the player even starts. */
+   *  time-trial meta-goal is visible before the player even starts.
+   *  A level whose best time beats its par also shows a BEAT PAR badge,
+   *  so beating par is a visible reward, not just a number. */
   refreshLevelOptions() {
     for (const opt of this.levelSelect.querySelectorAll('option')) {
       const level = LEVELS.find((l) => l.id === opt.value);
@@ -63,7 +65,9 @@ export class Hud {
       const best = bestFor(level.id);
       const stars = best ? ` ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}` : '';
       const par = level.par ? ` · par ${level.par}s` : '';
-      opt.textContent = `${level.name}${stars}${par}`;
+      const beat = best && typeof best.time === 'number' && level.par && best.time < level.par
+        ? ' · 🏆 BEAT PAR' : '';
+      opt.textContent = `${level.name}${stars}${par}${beat}`;
     }
   }
 
@@ -81,6 +85,7 @@ export class Hud {
     document.getElementById('btn-crate').addEventListener('click', () => this.game.spawnProp('crate'));
     document.getElementById('btn-ball').addEventListener('click', () => this.game.spawnProp('ball'));
     document.getElementById('btn-bomb').addEventListener('click', () => this.game.spawnProp('bomb'));
+    document.getElementById('btn-demo').addEventListener('click', () => this.game.startDemolition());
     document.getElementById('btn-continue').addEventListener('click', () => this.game.closeResult());
     document.getElementById('btn-retry').addEventListener('click', () => this.game.retryLevel());
     document.getElementById('btn-next').addEventListener('click', () => this.game.nextLevel());
@@ -114,15 +119,20 @@ export class Hud {
 
   refresh() {
     const g = this.game;
-    this.modeLabel.textContent = g.mode === 'run' ? (g.slowmo ? 'RUNNING — 0.25× slow-mo — Space to stop' : 'RUNNING — Space to stop')
+    const demoPct = g.demo ? Math.round(100 * Math.min(1, g.demo.totalBeams > 0 ? g.brokenBeams / g.demo.totalBeams : 0)) : 0;
+    this.modeLabel.textContent = g.demo ? `💥 DEMOLITION — ${demoPct}% destroyed — Space to stop`
+      : g.mode === 'run' ? (g.slowmo ? 'RUNNING — 0.25× slow-mo — Space to stop' : 'RUNNING — Space to stop')
       : g.mode === 'celebrate' ? '★ Level Complete!'
       : g.paused ? 'PAUSED' : 'BUILD — Space to run';
     this.modeLabel.className = g.mode === 'run' ? 'mode-run' : 'mode-build';
     const parts = g.world.constraints.length;
     const mass = g.world.totalMass().toFixed(0);
     const stress = g.mode === 'run' ? ` · max stress ${Math.round(g.world.maxStress * 100)}%` : '';
-    this.statsLabel.textContent = `${parts} beams · ${mass} kg${stress}`;
+    const demoStats = g.demo ? ` · ${g.brokenBeams}/${g.demo.totalBeams} beams broken` : '';
+    this.statsLabel.textContent = `${parts} beams · ${mass} kg${stress}${demoStats}`;
     document.getElementById('btn-run').textContent = g.mode === 'run' ? '■ Stop' : '▶ Run';
+    // The Demolition Test lives in the Sandbox only.
+    document.getElementById('btn-demo').style.display = g.level.id === 'sandbox' ? '' : 'none';
     this.updateSlowmoButton();
     // Total stars across the five challenge levels (max 15).
     const totalEl = document.getElementById('total-stars');
@@ -147,9 +157,30 @@ export class Hud {
         ? `${this.game.level.par}s${typeof result.time === 'number' ? ` · you: ${result.time.toFixed(1)}s` : ''}`
         : '—';
     }
-    document.getElementById('result-best').textContent = best
-      ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} units${typeof best.time === 'number' ? ` · best time ${best.time.toFixed(1)}s` : ''}`
-      : 'First run on this level — saved as your best.';
+    const demoEl = document.getElementById('result-destroyed');
+    if (demoEl) {
+      demoEl.textContent = result.demoPct != null
+        ? `${Math.round(result.demoPct * 100)}% of ${result.demoTotal} beams`
+        : '—';
+    }
+    // BEAT PAR is display only: stars and win logic never change. A win
+    // faster than par earns a gold badge in the panel (and the picker),
+    // so the tightened pars are a reward to chase, not just numbers.
+    const beatEl = document.getElementById('result-beatpar');
+    if (beatEl) {
+      const beat = result.won && this.game.level.par
+        && typeof result.time === 'number' && result.time < this.game.level.par;
+      beatEl.classList.toggle('hidden', !beat);
+      if (beat) beatEl.textContent = `🏆 BEAT PAR! ${result.time.toFixed(1)}s beats par ${this.game.level.par}s`;
+    }
+    const bestEl = document.getElementById('result-best');
+    if (result.demoPct != null) {
+      bestEl.textContent = result.demoRating;
+    } else {
+      bestEl.textContent = best
+        ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} units${typeof best.time === 'number' ? ` · best time ${best.time.toFixed(1)}s` : ''}`
+        : 'First run on this level — saved as your best.';
+    }
     document.getElementById('btn-next').style.display = result.won ? '' : 'none';
     this.resultPanel.classList.remove('hidden');
   }
