@@ -39,16 +39,20 @@ export const LEVELS = [
     short: 'Lift a load onto the ledge 240 units up. Balloons and rockets help.',
     worldWidth: 2400,
     ground: { x1: 0, y1: 620, x2: 2400, y2: 620 },
-    // The ledge sits close and the target zone is tall: a balloon-and-motor
-    // rig climbs steeply and its exact path varies with how the balloons
-    // happen to link up, so the zone catches the usual four-balloon flight
-    // (which crosses x=800 near y=360) while three balloons stay below it
-    // and five fly over the top. The ledge starts at x=850, right of the
-    // zone's left edge, so the rig flies into the zone before it has to
-    // clear the ledge's wall.
+    // The ledge is the goal: the win test requires the core to land and
+    // stay on it (see main.js checkWin, lift branch). The target zone
+    // above the ledge is only a visual marker, not the win test.
+    // v4: the full-height left wall is gone. It used to run x=850,
+    // y 380–620 and caught anything hanging below the core (a motor on
+    // a beam always dangles below it), so no balloon rig could ever set
+    // down — the level was unwinnable. In its place is a short fence,
+    // y 460–620: it holds a rising rig at x≈850 until the core is high
+    // enough to clear the platform top (y=380), then lets it through
+    // onto the ledge. The right wall stays, so a core that lands cannot
+    // roll off the far side.
     platforms: [
       { x1: 850, y1: 380, x2: 1250, y2: 380, kind: 'platform' },
-      { x1: 850, y1: 380, x2: 850, y2: 620, kind: 'wall' },
+      { x1: 850, y1: 460, x2: 850, y2: 620, kind: 'wall' },
       { x1: 1250, y1: 380, x2: 1250, y2: 620, kind: 'wall' },
     ],
     spawnZone: { x: 200, y: 260, w: 500, h: 340 },
@@ -60,7 +64,7 @@ export const LEVELS = [
   {
     id: 'shelter',
     name: 'Survive the Drop',
-    short: 'A 5-ton weight falls in 3 seconds. Shield the core underneath.',
+    short: 'An 8 kg weight falls in 3 seconds. Shield the core underneath.',
     worldWidth: 2400,
     ground: { x1: 0, y1: 620, x2: 2400, y2: 620 },
     platforms: [],
@@ -69,7 +73,7 @@ export const LEVELS = [
     core: { x: 1250, y: 560 },
     dropWeight: { x: 1250, y: 60, delay: 3 },
     goal: 'Keep the core alive for 8 seconds after the weight lands.',
-    stars: { three: 'core unmoved and no beams broken', two: 'core alive', one: 'core alive' },
+    stars: { three: 'no beams broken', two: 'at most 2 beams broken', one: 'core survived in zone' },
     surviveSeconds: 8,
   },
   {
