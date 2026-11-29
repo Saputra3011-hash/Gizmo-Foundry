@@ -48,8 +48,8 @@ export class Hud {
   bindButtons() {
     document.getElementById('btn-run').addEventListener('click', () => this.game.toggleRun());
     document.getElementById('btn-reset').addEventListener('click', () => this.game.resetRun());
-    document.getElementById('btn-undo').addEventListener('click', () => this.game.builder.undo());
-    document.getElementById('btn-redo').addEventListener('click', () => this.game.builder.redo());
+    document.getElementById('btn-undo').addEventListener('click', () => this.game.undo());
+    document.getElementById('btn-redo').addEventListener('click', () => this.game.redo());
     document.getElementById('btn-example').addEventListener('click', () => this.game.loadExample());
     document.getElementById('btn-mute').addEventListener('click', () => this.game.toggleMute());
     document.getElementById('btn-theme').addEventListener('click', () => this.game.toggleTheme());
@@ -101,11 +101,11 @@ export class Hud {
     const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
     document.getElementById('result-title').textContent = result.title;
     document.getElementById('result-stars').textContent = stars;
-    document.getElementById('result-distance').textContent = `${Math.round(result.distance)} m`;
+    document.getElementById('result-distance').textContent = `${Math.round(result.distance)} units`;
     document.getElementById('result-mass').textContent = `${Math.round(result.mass)} kg`;
     document.getElementById('result-broken').textContent = `${result.broken} beams`;
     document.getElementById('result-best').textContent = best
-      ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} m`
+      ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} units`
       : 'First run on this level — saved as your best.';
     document.getElementById('btn-next').style.display = result.won ? '' : 'none';
     this.resultPanel.classList.remove('hidden');
