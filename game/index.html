@@ -34,6 +34,7 @@
   .panel { background: #232c3f; border: 2px solid #4a5878; border-radius: 12px; padding: 24px 28px; min-width: 380px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
   .panel h2 { color: #ffd94d; margin-bottom: 8px; font-size: 24px; }
   #result-stars { font-size: 34px; color: #ffd94d; letter-spacing: 4px; margin: 6px 0 12px; }
+  #result-beatpar { display: inline-block; font-size: 16px; font-weight: 700; color: #1c2333; background: #ffd94d; border-radius: 8px; padding: 4px 14px; margin-bottom: 12px; }
   .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; text-align: left; margin: 10px 0 16px; font-size: 14px; }
   .result-grid b { color: #ffd94d; }
   #result-best { font-size: 13px; color: #aeb9cc; margin-bottom: 14px; }
@@ -67,6 +68,7 @@
   <button id="btn-crate">+ Crate</button>
   <button id="btn-ball">+ Ball</button>
   <button id="btn-bomb">+ Bomb</button>
+  <button id="btn-demo" title="Demolition Test — drop a bomb and weights on your Sandbox build and score the wreckage">💥 Demolition Test</button>
   <div class="sep"></div>
   <button id="btn-mute">🔊 Sound</button>
   <button id="btn-theme">☀ Day</button>
@@ -76,17 +78,19 @@
 <canvas id="game-canvas"></canvas>
 <div id="hint-bar">
   <span class="hint-text">Drag to place beams. Space runs the simulation.</span>
-  <span><kbd>Space</kbd> run &nbsp;<kbd>R</kbd> reset &nbsp;<kbd>1</kbd>–<kbd>0</kbd> parts &nbsp;<kbd>Right-click</kbd> delete &nbsp;<kbd>Ctrl+Z</kbd> undo</span>
+  <span><kbd>Space</kbd> run &nbsp;<kbd>R</kbd> reset &nbsp;<kbd>1</kbd>–<kbd>0</kbd> + <kbd>B</kbd> parts &nbsp;<kbd>Right-click</kbd> delete &nbsp;<kbd>Ctrl+Z</kbd> undo</span>
   <button id="btn-dismiss-hint">Got it</button>
 </div>
 <div id="result-panel" class="overlay hidden">
   <div class="panel">
     <h2 id="result-title">Level Complete!</h2>
     <div id="result-stars">★★★</div>
+    <div id="result-beatpar" class="hidden">🏆 BEAT PAR!</div>
     <div class="result-grid">
       <span>Distance</span><b id="result-distance">0 units</b>
       <span>Structure mass</span><b id="result-mass">0 kg</b>
       <span>Beams broken</span><b id="result-broken">0 beams</b>
+      <span>Destroyed</span><b id="result-destroyed">—</b>
       <span>Par time</span><b id="result-par">—</b>
     </div>
     <div id="result-best"></div>
@@ -102,7 +106,7 @@
     <h2>Paused</h2>
     <div class="keys">
       <kbd>Space</kbd> run / stop &nbsp; <kbd>R</kbd> reset run<br>
-      <kbd>1</kbd>–<kbd>0</kbd> choose part &nbsp; <kbd>Right-click</kbd> delete part<br>
+      <kbd>1</kbd>–<kbd>0</kbd> + <kbd>B</kbd> choose part &nbsp; <kbd>Right-click</kbd> delete part<br>
       <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> undo / redo &nbsp; <kbd>M</kbd> mute<br>
       <kbd>H</kbd> stress heatmap in build mode &nbsp; <kbd>G</kbd> best-run ghost<br>
       <kbd>S</kbd> slow motion 0.25×
