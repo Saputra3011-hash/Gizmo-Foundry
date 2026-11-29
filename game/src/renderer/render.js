@@ -70,6 +70,7 @@ export class Renderer {
     this.drawTrails(ctx, game);
     this.drawConstraints(ctx, game);
     this.drawParticles(ctx, game);
+    this.drawTargetLabels(ctx, game);
     this.drawEffects(ctx, game);
     this.drawBestGhost(ctx, game);
     this.drawGhost(ctx, game);
@@ -150,10 +151,6 @@ export class Renderer {
       ctx.setLineDash([8, 6]);
       ctx.strokeRect(t.x, t.y, t.w, t.h);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#7a5b00';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TARGET', t.x + t.w / 2, t.y - 10);
       ctx.restore();
     }
     if (level.spawnZone && game.mode === 'build') {
@@ -169,6 +166,33 @@ export class Renderer {
       ctx.fillText('BUILD ZONE', level.spawnZone.x + level.spawnZone.w / 2, level.spawnZone.y - 8);
       ctx.restore();
     }
+  }
+
+  /** The TARGET label is drawn last, over beams and weights, on a dark
+   *  pill so it stays readable: in v4 the tower top and the shelter
+   *  weight covered it ("ARGET", "TA…T"). */
+  drawTargetLabels(ctx, game) {
+    const level = game.level;
+    if (!level.target) return;
+    const t = level.target;
+    ctx.save();
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = 'TARGET';
+    const w = ctx.measureText(label).width + 18;
+    const cx = t.x + t.w / 2;
+    const cy = t.y - 12;
+    ctx.fillStyle = 'rgba(28,35,51,0.85)';
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, cy - 11, w, 22, 11);
+    ctx.fill();
+    ctx.strokeStyle = '#e8a91c';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffd94d';
+    ctx.fillText(label, cx, cy + 1);
+    ctx.restore();
   }
 
   drawStatics(ctx, game) {
