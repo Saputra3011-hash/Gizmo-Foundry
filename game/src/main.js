@@ -26,6 +26,9 @@ export class Game {
     this.mode = 'build';
     this.paused = false;
     this.slowmo = false;
+    // Demolition Test state (Sandbox only): null outside a test, else the
+    // beam count at test start plus the pre-test slow-mo/heatmap settings.
+    this.demo = null;
     this.elapsed = 0;
     this.runTime = 0;
     this.showStress = false;
@@ -97,6 +100,7 @@ export class Game {
     this.liftHoldTimer = 0;
     this.coreHit = false;
     this.surviveTimer = -1;
+    this.clearDemo();
     this.bestGhost = loadGhost(id);
     this.ghostFrames = [];
     this.ghostStep = 0;
@@ -133,6 +137,16 @@ export class Game {
     this.core = this.world.particles.find((p) => p.kind === 'core') ?? null;
   }
 
+  /** End a Demolition Test (if one is running) and restore the slow-mo /
+   *  heatmap settings the test overrode. Safe to call when no test runs. */
+  clearDemo() {
+    if (!this.demo) return;
+    this.slowmo = this.demo.prevSlowmo;
+    this.showStress = this.demo.prevStress;
+    this.demo = null;
+    this.hud.updateSlowmoButton();
+  }
+
   undo() {
     if (this.builder.undo()) this.refreshCore();
   }
@@ -142,6 +156,7 @@ export class Game {
   }
 
   toBuildMode() {
+    this.clearDemo();
     if (this.buildSnapshot) this.builder.restore(this.buildSnapshot);
     this.refreshCore();
     this.mode = 'build';
@@ -173,6 +188,9 @@ export class Game {
       this.surviveTimer = -1;
       this.sound.ensure();
       this.sound.click();
+    } else if (this.demo) {
+      // Stopping a Demolition Test early scores the wreckage so far.
+      this.finishRun('demolition');
     } else {
       this.finishRun('summary');
     }
@@ -180,6 +198,7 @@ export class Game {
   }
 
   resetRun() {
+    this.clearDemo();
     if (this.mode === 'run' && this.buildSnapshot) {
       this.builder.restore(this.buildSnapshot);
     }
@@ -231,6 +250,92 @@ export class Game {
     this.hud.refresh();
   }
 
+  /** Demolition Test (Sandbox only): drop a bomb and two weights on the
+   *  current build and score the wreckage as % of beams broken. Reuses
+   *  the existing bomb / explode / weight / heatmap / slow-mo systems —
+   *  no new part, no new level. The wreckage plays in slow motion with
+   *  the stress heatmap on, so the collapse is visible instead of a
+   *  single-frame flash. The build is restored when the test ends. */
+  startDemolition() {
+    if (this.level.id !== 'sandbox' || this.mode !== 'build' || this.demo) return false;
+    const beams = this.world.constraints.filter((c) => c.kind === 'beam' && !c.broken);
+    let cx = this.renderer.camX + 640;
+    let halfW = 200;
+    let cy = 320;
+    if (beams.length > 0) {
+      let sx = 0;
+      let sy = 0;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const c of beams) {
+        const mx = (c.a.x + c.b.x) / 2;
+        sx += mx;
+        sy += (c.a.y + c.b.y) / 2;
+        minX = Math.min(minX, mx);
+        maxX = Math.max(maxX, mx);
+      }
+      cx = sx / beams.length;
+      // Second bomb goes off at the structure's mid-height, so the blast
+      // opens it from the inside instead of only scorching the top.
+      cy = Math.max(140, Math.min(560, sy / beams.length));
+      halfW = Math.max(40, Math.min(200, (maxX - minX) * 0.35));
+    }
+    this.buildSnapshot = this.builder.snapshot();
+    this.mode = 'run';
+    this.runTime = 0;
+    this.brokenBeams = 0;
+    this.maxDistance = 0;
+    this.ghostFrames = [];
+    this.ghostStep = 0;
+    this.demo = {
+      totalBeams: beams.length,
+      lastBreakAt: -1,
+      prevSlowmo: this.slowmo,
+      prevStress: this.showStress,
+    };
+    this.slowmo = true;
+    this.showStress = true;
+    this.hud.updateSlowmoButton();
+    // Bombs over the structure's centre (one from above, one at
+    // mid-height) and weights either side of it — dropped from high up
+    // so the bombs always land hard enough to detonate.
+    for (const by of [60, cy]) {
+      const bomb = new Particle(cx, by, 2, false);
+      bomb.radius = 12;
+      bomb.kind = 'bomb';
+      this.world.addParticle(bomb);
+    }
+    for (const wx of [cx - halfW, cx + halfW]) {
+      const w = new Particle(wx, 40, 10, false);
+      w.radius = 14;
+      w.kind = 'weight';
+      this.world.addParticle(w);
+    }
+    this.sound.ensure();
+    this.sound.click();
+    this.hud.refresh();
+    return true;
+  }
+
+  /** End a Demolition Test once the wreckage has settled: nothing broke
+   *  for 3 s, every beam is gone, or the 10 s sim-time cap hit. An empty
+   *  build (or a test where nothing breaks) ends after 4 s, not 10. */
+  checkDemoEnd() {
+    const d = this.demo;
+    if (!d) return;
+    const t = this.runTime;
+    if (t >= 10) { this.finishRun('demolition'); return; }
+    if (d.totalBeams === 0 || this.brokenBeams === 0) {
+      if (t >= 4) this.finishRun('demolition');
+      return;
+    }
+    if (this.brokenBeams >= d.totalBeams && t - Math.max(d.lastBreakAt, 0) >= 1) {
+      this.finishRun('demolition');
+      return;
+    }
+    if (t >= 4 && t - d.lastBreakAt >= 3) this.finishRun('demolition');
+  }
+
   togglePause() {
     this.paused = !this.paused;
     this.hud.showPause(this.paused);
@@ -250,6 +355,7 @@ export class Game {
 
   onBeamBreak(c) {
     this.brokenBeams++;
+    if (this.demo) this.demo.lastBreakAt = this.runTime;
     const mx = (c.a.x + c.b.x) / 2;
     const my = (c.a.y + c.b.y) / 2;
     const angle = Math.atan2(c.b.y - c.a.y, c.b.x - c.a.x);
@@ -612,6 +718,9 @@ export class Game {
     let stars = 0;
     let title = 'Run Summary';
     let won = false;
+    let demoPct = null;
+    let demoTotal = 0;
+    let demoRating = '';
     if (kind === 'win') {
       stars = starsFor(broken);
       title = 'Level Complete!';
@@ -625,8 +734,21 @@ export class Game {
       title = 'Flew Away!';
     } else if (kind === 'fail') {
       title = 'Core Lost!';
+    } else if (kind === 'demolition') {
+      title = '💥 Demolition Test';
+      // Score = share of beams broken. Stars rate the wreckage, not a win.
+      demoPct = this.demo ? (this.demo.totalBeams > 0
+        ? Math.min(1, this.brokenBeams / this.demo.totalBeams) : 0) : 0;
+      demoTotal = this.demo ? this.demo.totalBeams : 0;
+      demoRating = demoTotal === 0 ? 'Nothing to break — build a structure first!'
+        : demoPct >= 0.8 ? 'TOTAL COLLAPSE!'
+        : demoPct >= 0.4 ? 'Heavy Damage'
+        : demoPct > 0 ? 'Partial Damage' : 'Barely a Scratch';
+      stars = demoPct >= 0.8 ? 3 : demoPct >= 0.4 ? 2 : 1;
+      this.clearDemo();
     }
-    const result = { title, stars, distance, mass, broken, won, time: this.runTime };
+    const result = { title, stars, distance, mass, broken, won, time: this.runTime,
+      demoPct, demoTotal, demoRating };
     this.result = result;
     if (this.level.id !== 'sandbox' && kind === 'win') {
       // A win that matches or beats the best earns its ghost: the next run
@@ -718,6 +840,7 @@ export class Game {
       }
       if (this.world.brokenThisStep >= 3) this.fx.triggerSlowmo(0.9);
       this.checkWin();
+      if (this.demo) this.checkDemoEnd();
       if (this.level.id !== 'sandbox' && this.runTime > 45) this.finishRun('timeout');
       const anyMotor = this.world.particles.some((p) => p.powered);
       this.sound.setMotorHum(anyMotor);
