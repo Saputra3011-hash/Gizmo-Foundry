@@ -3,7 +3,9 @@
 
 import { PARTS } from '../parts/catalog.js';
 import { LEVELS } from '../levels/levels.js';
-import { bestFor } from '../storage/scores.js';
+import { bestFor, totalStars } from '../storage/scores.js';
+
+const HINT_OFF_KEY = 'gizmo-foundry-hint-off';
 
 export class Hud {
   constructor(game) {
@@ -15,6 +17,13 @@ export class Hud {
     this.hintBar = document.getElementById('hint-bar');
     this.resultPanel = document.getElementById('result-panel');
     this.pauseMenu = document.getElementById('pause-menu');
+    // The tutorial hint is dismissed for good once the player says so;
+    // it also hides while a run is going, so it never covers a screenshot.
+    try {
+      this.hintDismissed = localStorage.getItem(HINT_OFF_KEY) === '1';
+    } catch {
+      this.hintDismissed = false;
+    }
     this.buildToolbar();
     this.buildLevelOptions();
     this.bindButtons();
@@ -37,12 +46,25 @@ export class Hud {
     for (const level of LEVELS) {
       const opt = document.createElement('option');
       opt.value = level.id;
-      opt.textContent = level.name;
       this.levelSelect.appendChild(opt);
     }
+    this.refreshLevelOptions();
     this.levelSelect.addEventListener('change', () => {
       this.game.loadLevel(this.levelSelect.value);
     });
+  }
+
+  /** Level picker shows each level's best stars and par time, so the
+   *  time-trial meta-goal is visible before the player even starts. */
+  refreshLevelOptions() {
+    for (const opt of this.levelSelect.querySelectorAll('option')) {
+      const level = LEVELS.find((l) => l.id === opt.value);
+      if (!level) continue;
+      const best = bestFor(level.id);
+      const stars = best ? ` ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}` : '';
+      const par = level.par ? ` · par ${level.par}s` : '';
+      opt.textContent = `${level.name}${stars}${par}`;
+    }
   }
 
   bindButtons() {
@@ -71,6 +93,10 @@ export class Hud {
       this.game.toBuildMode();
     });
     document.getElementById('btn-dismiss-hint').addEventListener('click', () => {
+      this.hintDismissed = true;
+      try {
+        localStorage.setItem(HINT_OFF_KEY, '1');
+      } catch { /* storage unavailable */ }
       this.hintBar.classList.add('hidden');
     });
   }
@@ -87,13 +113,22 @@ export class Hud {
 
   refresh() {
     const g = this.game;
-    this.modeLabel.textContent = g.mode === 'run' ? 'RUNNING — Space to stop' : g.paused ? 'PAUSED' : 'BUILD — Space to run';
+    this.modeLabel.textContent = g.mode === 'run' ? 'RUNNING — Space to stop'
+      : g.mode === 'celebrate' ? '★ Level Complete!'
+      : g.paused ? 'PAUSED' : 'BUILD — Space to run';
     this.modeLabel.className = g.mode === 'run' ? 'mode-run' : 'mode-build';
     const parts = g.world.constraints.length;
     const mass = g.world.totalMass().toFixed(0);
     const stress = g.mode === 'run' ? ` · max stress ${Math.round(g.world.maxStress * 100)}%` : '';
     this.statsLabel.textContent = `${parts} beams · ${mass} kg${stress}`;
     document.getElementById('btn-run').textContent = g.mode === 'run' ? '■ Stop' : '▶ Run';
+    // Total stars across the five challenge levels (max 15).
+    const totalEl = document.getElementById('total-stars');
+    if (totalEl) totalEl.textContent = `★ ${totalStars()}/15`;
+    this.refreshLevelOptions();
+    // The hint bar never covers a run (or a screenshot of one), and once
+    // dismissed it stays dismissed across sessions.
+    this.hintBar.classList.toggle('hidden', g.mode !== 'build' || this.hintDismissed);
   }
 
   showResult(result) {
@@ -104,8 +139,14 @@ export class Hud {
     document.getElementById('result-distance').textContent = `${Math.round(result.distance)} units`;
     document.getElementById('result-mass').textContent = `${Math.round(result.mass)} kg`;
     document.getElementById('result-broken').textContent = `${result.broken} beams`;
+    const parEl = document.getElementById('result-par');
+    if (parEl) {
+      parEl.textContent = this.game.level.par
+        ? `${this.game.level.par}s${typeof result.time === 'number' ? ` · you: ${result.time.toFixed(1)}s` : ''}`
+        : '—';
+    }
     document.getElementById('result-best').textContent = best
-      ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} units`
+      ? `Best: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)} · ${Math.round(best.distance)} units${typeof best.time === 'number' ? ` · best time ${best.time.toFixed(1)}s` : ''}`
       : 'First run on this level — saved as your best.';
     document.getElementById('btn-next').style.display = result.won ? '' : 'none';
     this.resultPanel.classList.remove('hidden');
