@@ -414,7 +414,7 @@ export class Renderer {
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('5t', 0, 0);
+        ctx.fillText(`${Math.round(p.mass)} kg`, 0, 0);
         ctx.restore();
         continue;
       }
